@@ -9,35 +9,109 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <style>
+        :root {
+            --blue: #003399;
+            --blue-dark: #002277;
+            --blue-deep: #001a4d;
+            --orange: #ff6600;
+            --orange-dark: #e65c00;
+            --ink: #1a1a2e;
+            --muted: #666;
+            --line: #e8e8e8;
+            --soft: #f8f9fc;
+            --ease: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; }
 
+        html { scroll-behavior: smooth; }
+
+        body { overflow-x: hidden; }
+
+        /* ===== ANIMATION UTILITIES ===== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
+        }
+        .reveal.visible { opacity: 1; transform: translateY(0); }
+
+        .stagger-children > * {
+            opacity: 0;
+            transition: opacity 0.6s var(--ease);
+        }
+        .stagger-children.visible > * { opacity: 1; }
+        .stagger-children.visible > *:nth-child(1) { transition-delay: 0.05s; }
+        .stagger-children.visible > *:nth-child(2) { transition-delay: 0.15s; }
+        .stagger-children.visible > *:nth-child(3) { transition-delay: 0.25s; }
+        .stagger-children.visible > *:nth-child(4) { transition-delay: 0.35s; }
+        .stagger-children.visible > *:nth-child(5) { transition-delay: 0.45s; }
+        .stagger-children.visible > *:nth-child(n+6) { transition-delay: 0.55s; }
+
+        /* Card-level combined transition (opacity for stagger + hover transforms) */
+        .stagger-children .card,
+        .stagger-children .action,
+        .stagger-children .promo-card {
+            transition: opacity 0.6s var(--ease), transform 0.3s var(--ease),
+                        box-shadow 0.3s var(--ease), border-color 0.3s var(--ease);
+        }
+
+        .page-enter { animation: pageEnter 0.5s var(--ease) both; }
+        @keyframes pageEnter {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+            .reveal, .stagger-children > * { opacity: 1 !important; transform: none !important; }
+        }
+
+        /* ===== TOP BAR ===== */
         .top-bar {
-            background: #1a1a2e;
+            background: var(--ink);
             color: #fff;
             padding: 8px 0;
             font-size: 12px;
             text-align: center;
+            animation: topBarDrop 0.5s var(--ease) both;
         }
-        .top-bar a { color: #ff6600; text-decoration: none; }
+        @keyframes topBarDrop { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+        .top-bar a { color: var(--orange); text-decoration: none; }
+        .top-bar a:hover { text-decoration: underline; }
 
+        /* ===== NAVBAR ===== */
         .navbar {
             display: flex;
             justify-content: space-between;
             align-items: center;
             padding: 15px 40px;
             background: rgba(255,255,255,0.95);
-            border-bottom: 1px solid #e8e8e8;
+            backdrop-filter: saturate(180%) blur(10px);
+            -webkit-backdrop-filter: saturate(180%) blur(10px);
+            border-bottom: 1px solid var(--line);
             flex-wrap: wrap;
             gap: 15px;
             position: relative;
             z-index: 10;
+            animation: navDrop 0.6s var(--ease) 0.1s both;
         }
+        @keyframes navDrop { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
         .navbar .logo {
             font-size: 24px;
             font-weight: 800;
-            color: #003399;
+            color: var(--blue);
+            transition: transform 0.3s var(--ease);
+            cursor: default;
         }
-        .navbar .logo span { color: #ff6600; }
+        .navbar .logo:hover { transform: scale(1.03); }
+        .navbar .logo span { color: var(--orange); }
         .navbar .logo small {
             display: block;
             font-size: 10px;
@@ -51,16 +125,28 @@
             align-items: center;
         }
         .navbar .nav-links a {
+            position: relative;
             text-decoration: none;
             color: #333;
             font-weight: 600;
             font-size: 14px;
-            transition: 0.3s;
+            transition: color 0.3s var(--ease);
+            padding: 4px 0;
         }
-        .navbar .nav-links a:hover { color: #003399; }
+        .navbar .nav-links a::after {
+            content: '';
+            position: absolute;
+            left: 0; bottom: -2px;
+            height: 2px; width: 0;
+            background: var(--orange);
+            transition: width 0.3s var(--ease);
+        }
+        .navbar .nav-links a:hover { color: var(--blue); }
+        .navbar .nav-links a:hover::after { width: 100%; }
 
+        /* ===== HERO ===== */
         .hero {
-            background: linear-gradient(rgba(0, 51, 153, 0.7), rgba(0, 26, 77, 0.85)), 
+            background: linear-gradient(rgba(0, 51, 153, 0.7), rgba(0, 26, 77, 0.85)),
                         url('https://raw.githubusercontent.com/im-02/Image-/refs/heads/main/IMG_6038.jpeg');
             background-size: cover;
             background-position: center;
@@ -68,19 +154,35 @@
             padding: 80px 40px;
             text-align: center;
             position: relative;
+            overflow: hidden;
         }
+        .hero::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 20% 30%, rgba(255, 102, 0, 0.15), transparent 55%);
+            pointer-events: none;
+        }
+        .hero > * { position: relative; z-index: 1; }
+
         .hero h1 {
             font-size: 48px;
             font-weight: 700;
             letter-spacing: 1px;
             text-shadow: 0 2px 20px rgba(0,0,0,0.3);
+            animation: heroFade 0.8s var(--ease) 0.2s both;
         }
-        .hero h1 span { color: #ff6600; }
+        .hero h1 span { color: var(--orange); }
         .hero p {
             font-size: 18px;
             margin-top: 10px;
             opacity: 0.95;
             text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            animation: heroFade 0.8s var(--ease) 0.35s both;
+        }
+        @keyframes heroFade {
+            from { opacity: 0; transform: translateY(24px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         .hero .track-box {
@@ -92,6 +194,12 @@
             border-radius: 50px;
             padding: 5px;
             box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            animation: heroFade 0.8s var(--ease) 0.5s both;
+            transition: box-shadow 0.3s var(--ease), transform 0.3s var(--ease);
+        }
+        .hero .track-box:focus-within {
+            box-shadow: 0 10px 50px rgba(255, 102, 0, 0.35);
+            transform: translateY(-2px);
         }
         .hero .track-box input {
             flex: 1;
@@ -100,56 +208,79 @@
             border-radius: 50px;
             font-size: 16px;
             outline: none;
+            background: #fff;
         }
         .hero .track-box button {
             padding: 16px 35px;
-            background: #ff6600;
+            background: var(--orange);
             color: #fff;
             border: none;
             border-radius: 50px;
             font-weight: 700;
             font-size: 16px;
             cursor: pointer;
-            transition: 0.3s;
+            transition: background 0.3s var(--ease), transform 0.2s var(--ease), box-shadow 0.3s var(--ease);
+            position: relative;
+            overflow: hidden;
         }
-        .hero .track-box button:hover { background: #e65c00; }
+        .hero .track-box button::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+            transition: left 0.5s var(--ease);
+        }
+        .hero .track-box button:hover { background: var(--orange-dark); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,102,0,0.4); }
+        .hero .track-box button:hover::after { left: 100%; }
+        .hero .track-box button:active { transform: translateY(0); }
         .hero .track-box button:disabled { background: #d19a80; cursor: not-allowed; }
 
+        /* ===== ALERT BANNER ===== */
         .alert-banner {
             background: #fff5e6;
             padding: 12px 20px;
             text-align: center;
             font-size: 14px;
             color: #333;
-            border-bottom: 1px solid #e8e8e8;
+            border-bottom: 1px solid var(--line);
         }
-        .alert-banner strong { color: #003399; }
+        .alert-banner strong { color: var(--blue); }
 
+        /* ===== QUICK ACTIONS ===== */
         .quick-actions {
             display: flex;
             justify-content: center;
             gap: 30px;
             padding: 30px 20px;
-            background: #f8f9fc;
+            background: var(--soft);
             flex-wrap: wrap;
         }
         .quick-actions .action {
             text-align: center;
             cursor: pointer;
-            transition: 0.3s;
+            padding: 8px 14px;
+            border-radius: 12px;
         }
-        .quick-actions .action:hover { transform: translateY(-3px); }
+        .quick-actions .action:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px rgba(0, 51, 153, 0.12);
+        }
         .quick-actions .action .icon {
             font-size: 32px;
             display: block;
+            transition: transform 0.35s var(--ease);
         }
+        .quick-actions .action:hover .icon { transform: scale(1.15) rotate(-5deg); }
         .quick-actions .action .label {
             font-weight: 600;
             color: #333;
             margin-top: 5px;
             font-size: 14px;
+            display: block;
         }
 
+        /* ===== DECORATIVE BANNER ===== */
         .decorative-banner {
             background: linear-gradient(rgba(0, 51, 153, 0.8), rgba(0, 51, 153, 0.8)),
                         url('https://raw.githubusercontent.com/KM-067/Image-/refs/heads/main/IMG_6702.jpeg');
@@ -159,16 +290,10 @@
             text-align: center;
             color: #fff;
         }
-        .decorative-banner h2 {
-            font-size: 32px;
-            font-weight: 700;
-        }
-        .decorative-banner p {
-            font-size: 16px;
-            opacity: 0.9;
-            margin-top: 10px;
-        }
+        .decorative-banner h2 { font-size: 32px; font-weight: 700; }
+        .decorative-banner p { font-size: 16px; opacity: 0.9; margin-top: 10px; }
 
+        /* ===== WHY SHIP ===== */
         .why-ship {
             padding: 50px 40px;
             max-width: 1100px;
@@ -176,13 +301,13 @@
         }
         .why-ship h2 {
             font-size: 32px;
-            color: #003399;
+            color: var(--blue);
             text-align: center;
             margin-bottom: 10px;
         }
         .why-ship .sub {
             text-align: center;
-            color: #666;
+            color: var(--muted);
             font-size: 16px;
             margin-bottom: 30px;
         }
@@ -192,17 +317,37 @@
             gap: 25px;
         }
         .why-ship .card {
-            background: #f8f9fc;
+            background: var(--soft);
             padding: 25px;
             border-radius: 12px;
-            border: 1px solid #e8e8e8;
-            transition: 0.3s;
+            border: 1px solid var(--line);
+            position: relative;
+            overflow: hidden;
         }
-        .why-ship .card:hover { border-color: #003399; }
-        .why-ship .card .icon { font-size: 36px; }
-        .why-ship .card h3 { color: #003399; margin: 10px 0 8px; }
-        .why-ship .card p { color: #666; font-size: 14px; line-height: 1.6; }
+        .why-ship .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 51, 153, 0.06), transparent);
+            transition: left 0.6s var(--ease);
+        }
+        .why-ship .card:hover {
+            border-color: var(--blue);
+            transform: translateY(-6px);
+            box-shadow: 0 16px 40px rgba(0, 51, 153, 0.14);
+        }
+        .why-ship .card:hover::before { left: 100%; }
+        .why-ship .card .icon {
+            font-size: 36px;
+            display: inline-block;
+            transition: transform 0.4s var(--ease);
+        }
+        .why-ship .card:hover .icon { transform: scale(1.15) rotate(-6deg); }
+        .why-ship .card h3 { color: var(--blue); margin: 10px 0 8px; }
+        .why-ship .card p { color: var(--muted); font-size: 14px; line-height: 1.6; }
 
+        /* ===== PROMO SECTION ===== */
         .promo-section {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -212,13 +357,34 @@
             margin: 0 auto;
         }
         .promo-card {
-            background: #f8f9fc;
+            background: var(--soft);
             padding: 30px;
             border-radius: 12px;
-            border-left: 5px solid #ff6600;
+            border-left: 5px solid var(--orange);
         }
-        .promo-card.blue { border-left-color: #003399; }
+        .promo-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.08);
+        }
+        .promo-card.blue { border-left-color: var(--blue); }
+        .promo-card h3 { color: var(--ink); margin-bottom: 8px; }
+        .promo-card p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+        .promo-card .btn {
+            display: inline-block;
+            padding: 10px 25px;
+            background: var(--blue);
+            color: #fff;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 600;
+            margin-top: 14px;
+            transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), background 0.25s var(--ease);
+        }
+        .promo-card .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 51, 153, 0.25); }
+        .promo-card.blue .btn { background: var(--orange); }
+        .promo-card.blue .btn:hover { box-shadow: 0 8px 20px rgba(255, 102, 0, 0.3); }
 
+        /* ===== PRINT SHIP BANNER ===== */
         .print-ship-banner {
             background: linear-gradient(rgba(0, 26, 77, 0.85), rgba(0, 26, 77, 0.85)),
                         url('https://raw.githubusercontent.com/KM-067/Image-/refs/heads/main/IMG_6703.jpeg');
@@ -229,29 +395,29 @@
             color: #fff;
             margin: 0 40px 40px;
             border-radius: 16px;
+            overflow: hidden;
+            position: relative;
         }
-        .print-ship-banner h2 {
-            font-size: 28px;
-            font-weight: 700;
-        }
-        .print-ship-banner p {
-            font-size: 16px;
-            opacity: 0.9;
-            margin-top: 8px;
-        }
+        .print-ship-banner h2 { font-size: 28px; font-weight: 700; }
+        .print-ship-banner p { font-size: 16px; opacity: 0.9; margin-top: 8px; }
         .print-ship-banner .btn {
             display: inline-block;
             margin-top: 15px;
             padding: 12px 30px;
-            background: #ff6600;
+            background: var(--orange);
             color: #fff;
             border-radius: 30px;
             text-decoration: none;
             font-weight: 600;
-            transition: 0.3s;
+            transition: background 0.3s var(--ease), transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
         }
-        .print-ship-banner .btn:hover { background: #e65c00; }
+        .print-ship-banner .btn:hover {
+            background: var(--orange-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(255, 102, 0, 0.35);
+        }
 
+        /* ===== IMAGE CARD ===== */
         .image-card-section {
             padding: 0 40px 50px;
             max-width: 1100px;
@@ -262,43 +428,43 @@
             border-radius: 16px;
             overflow: hidden;
             box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-            border: 1px solid #e8e8e8;
+            border: 1px solid var(--line);
             display: flex;
             flex-direction: column;
+            transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
         }
+        .image-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 18px 48px rgba(0, 51, 153, 0.14);
+        }
+        .image-card .img-wrap { overflow: hidden; }
         .image-card img {
             width: 100%;
             height: 300px;
             object-fit: cover;
             display: block;
+            transition: transform 0.7s var(--ease);
         }
-        .image-card .card-content {
-            padding: 25px 30px;
-            background: #f8f9fc;
-        }
-        .image-card .card-content h3 {
-            color: #003399;
-            font-size: 20px;
-            margin-bottom: 8px;
-        }
-        .image-card .card-content p {
-            color: #666;
-            font-size: 14px;
-            line-height: 1.6;
-        }
+        .image-card:hover img { transform: scale(1.06); }
+        .image-card .card-content { padding: 25px 30px; background: var(--soft); }
+        .image-card .card-content h3 { color: var(--blue); font-size: 20px; margin-bottom: 8px; }
+        .image-card .card-content p { color: var(--muted); font-size: 14px; line-height: 1.6; }
         .image-card .card-content .tag {
             display: inline-block;
-            background: #ff6600;
+            background: var(--orange);
             color: #fff;
             padding: 4px 16px;
             border-radius: 30px;
             font-size: 12px;
             font-weight: 600;
             margin-top: 10px;
+            transition: transform 0.3s var(--ease);
         }
+        .image-card:hover .card-content .tag { transform: translateY(-2px) scale(1.05); }
 
+        /* ===== FOOTER ===== */
         .footer {
-            background: #1a1a2e;
+            background: var(--ink);
             color: #aaa;
             padding: 40px 40px 20px;
             position: relative;
@@ -306,11 +472,9 @@
         .footer::before {
             content: '';
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
+            top: 0; left: 0; right: 0;
             height: 5px;
-            background: #ff6600;
+            background: var(--orange);
         }
         .footer .grid {
             display: grid;
@@ -319,20 +483,17 @@
             max-width: 1100px;
             margin: 0 auto;
         }
-        .footer .grid h4 {
-            color: #fff;
-            font-size: 16px;
-            margin-bottom: 12px;
-        }
+        .footer .grid h4 { color: #fff; font-size: 16px; margin-bottom: 12px; }
         .footer .grid a {
             display: block;
             color: #aaa;
             text-decoration: none;
             font-size: 14px;
             padding: 4px 0;
-            transition: 0.3s;
+            transition: color 0.3s var(--ease), transform 0.3s var(--ease);
+            transform-origin: left;
         }
-        .footer .grid a:hover { color: #ff6600; }
+        .footer .grid a:hover { color: var(--orange); transform: translateX(4px); }
         .footer .bottom {
             text-align: center;
             border-top: 1px solid #333;
@@ -340,13 +501,10 @@
             margin-top: 30px;
             font-size: 13px;
         }
-        .footer .bottom .brand {
-            font-size: 18px;
-            font-weight: 700;
-            color: #fff;
-        }
-        .footer .bottom .brand span { color: #ff6600; }
+        .footer .bottom .brand { font-size: 18px; font-weight: 700; color: #fff; }
+        .footer .bottom .brand span { color: var(--orange); }
 
+        /* ===== RESULTS PAGE ===== */
         #resultsPage {
             display: none;
             padding: 30px 40px;
@@ -359,13 +517,14 @@
         #resultsPage .back-btn {
             background: none;
             border: none;
-            color: #003399;
+            color: var(--blue);
             font-weight: 600;
             cursor: pointer;
             font-size: 14px;
             margin-bottom: 20px;
+            transition: transform 0.25s var(--ease);
         }
-        #resultsPage .back-btn:hover { text-decoration: underline; }
+        #resultsPage .back-btn:hover { text-decoration: underline; transform: translateX(-3px); }
 
         .result-header {
             display: flex;
@@ -374,49 +533,61 @@
             flex-wrap: wrap;
             gap: 15px;
             padding-bottom: 20px;
-            border-bottom: 2px solid #e8e8e8;
+            border-bottom: 2px solid var(--line);
             margin-bottom: 20px;
         }
         .result-header .tracking-number {
             font-size: 24px;
             font-weight: 700;
-            color: #003399;
+            color: var(--blue);
         }
-        .result-header .tracking-number small {
-            font-weight: 400;
-            color: #888;
-            font-size: 14px;
-        }
+        .result-header .tracking-number small { font-weight: 400; color: #888; font-size: 14px; }
+
         .result-header .status-badge {
             padding: 8px 25px;
             border-radius: 30px;
             font-weight: 700;
             font-size: 14px;
             text-transform: uppercase;
+            position: relative;
         }
         .status-delivered { background: #e6f7ee; color: #006644; }
-        .status-transit { background: #e6f0ff; color: #003399; }
+        .status-transit { background: #e6f0ff; color: var(--blue); }
+        .status-transit::before {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 30px;
+            background: rgba(0, 51, 153, 0.25);
+            z-index: -1;
+            animation: badgePulse 2s ease-in-out infinite;
+        }
+        @keyframes badgePulse {
+            0%, 100% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.15); opacity: 0; }
+        }
         .status-out { background: #fff5e6; color: #cc7a00; }
         .status-pending { background: #f0f0f0; color: #666; }
         .status-exception { background: #fde8e8; color: #cc0000; }
 
-        .result-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 25px;
-        }
+        .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
         .result-grid .info-section {
-            background: #f8f9fc;
+            background: var(--soft);
             padding: 20px;
             border-radius: 12px;
+            transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+        }
+        .result-grid .info-section:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 51, 153, 0.08);
         }
         .result-grid .info-section h4 {
-            color: #003399;
+            color: var(--blue);
             font-size: 14px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             margin-bottom: 12px;
-            border-bottom: 1px solid #e8e8e8;
+            border-bottom: 1px solid var(--line);
             padding-bottom: 8px;
         }
         .result-grid .info-section .row {
@@ -428,11 +599,11 @@
         }
         .result-grid .info-section .row .label { color: #888; }
         .result-grid .info-section .row .value { color: #333; font-weight: 500; }
-
         .result-grid .full-width { grid-column: 1 / -1; }
 
+        /* ===== TRUCK ANIMATION ===== */
         .truck-animation {
-            background: #f8f9fc;
+            background: var(--soft);
             padding: 25px 30px;
             border-radius: 12px;
             margin-bottom: 20px;
@@ -447,25 +618,37 @@
         }
         .truck-animation .road .track-fill {
             height: 100%;
-            background: linear-gradient(90deg, #003399, #ff6600);
+            background: linear-gradient(90deg, var(--blue), var(--orange));
             border-radius: 10px;
             width: 0%;
-            transition: width 2s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: width 2s var(--ease);
+            position: relative;
+            overflow: hidden;
+        }
+        .truck-animation .road .track-fill::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(90deg, transparent 0, transparent 18px,
+                        rgba(255,255,255,0.35) 18px, rgba(255,255,255,0.35) 36px);
+            animation: roadMove 0.9s linear infinite;
+        }
+        @keyframes roadMove {
+            from { background-position: 0 0; }
+            to   { background-position: 36px 0; }
         }
         .truck-animation .truck-icon {
             position: absolute;
             top: 50%;
             transform: translate(-50%, -50%);
             font-size: 30px;
-            transition: left 2s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: left 2s var(--ease);
             left: 0%;
             filter: drop-shadow(0 2px 8px rgba(0, 51, 153, 0.3));
         }
-        .truck-animation .truck-icon.moving {
-            animation: truckBounce 0.8s infinite alternate;
-        }
+        .truck-animation .truck-icon.moving { animation: truckBounce 0.8s infinite alternate; }
         @keyframes truckBounce {
-            0% { transform: translate(-50%, -50%) scale(1); }
+            0%   { transform: translate(-50%, -50%) scale(1); }
             100% { transform: translate(-50%, -58%) scale(1.06); }
         }
         .truck-animation .location-row {
@@ -474,10 +657,10 @@
             margin-top: 8px;
             font-size: 13px;
             font-weight: 500;
-            color: #666;
+            color: var(--muted);
         }
-        .truck-animation .location-row .origin { color: #003399; }
-        .truck-animation .location-row .dest { color: #ff6600; }
+        .truck-animation .location-row .origin { color: var(--blue); }
+        .truck-animation .location-row .dest { color: var(--orange); }
         .truck-animation .progress-text {
             display: flex;
             justify-content: space-between;
@@ -485,14 +668,25 @@
             color: #888;
         }
 
+        /* ===== MAP ===== */
         #map {
             height: 350px;
             width: 100%;
             border-radius: 12px;
             margin-top: 10px;
-            border: 2px solid #e8e8e8;
+            border: 2px solid var(--line);
             z-index: 1;
             background: #e8e8e8;
+            overflow: hidden;
+        }
+        #map:not(.leaflet-container) {
+            background: linear-gradient(90deg, #e8e8e8 25%, #f0f0f0 50%, #e8e8e8 75%);
+            background-size: 200% 100%;
+            animation: mapShimmer 1.5s linear infinite;
+        }
+        @keyframes mapShimmer {
+            0%   { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
         }
 
         .custom-marker { background: transparent !important; border: none !important; }
@@ -501,9 +695,9 @@
             font-size: 13px;
             line-height: 1.5;
         }
-        .leaflet-popup-content strong { color: #003399; display: block; margin-bottom: 4px; }
-        .leaflet-control-zoom a { background: #fff !important; color: #003399 !important; border: 1px solid #e8e8e8 !important; }
-        .leaflet-control-zoom a:hover { background: #003399 !important; color: #fff !important; }
+        .leaflet-popup-content strong { color: var(--blue); display: block; margin-bottom: 4px; }
+        .leaflet-control-zoom a { background: #fff !important; color: var(--blue) !important; border: 1px solid var(--line) !important; }
+        .leaflet-control-zoom a:hover { background: var(--blue) !important; color: #fff !important; }
 
         .quick-actions-results {
             display: flex;
@@ -517,42 +711,43 @@
             font-weight: 600;
             cursor: pointer;
             border: none;
-            transition: 0.3s;
+            transition: transform 0.2s var(--ease), box-shadow 0.25s var(--ease), background 0.25s var(--ease);
         }
-        .quick-actions-results .btn.print { background: #003399; color: #fff; }
-        .quick-actions-results .btn.print:hover { background: #002277; }
-        .quick-actions-results .btn.support { background: #ff6600; color: #fff; }
-        .quick-actions-results .btn.support:hover { background: #e65c00; }
+        .quick-actions-results .btn:hover { transform: translateY(-2px); }
+        .quick-actions-results .btn.print { background: var(--blue); color: #fff; }
+        .quick-actions-results .btn.print:hover { background: var(--blue-dark); box-shadow: 0 8px 18px rgba(0, 51, 153, 0.3); }
+        .quick-actions-results .btn.support { background: var(--orange); color: #fff; }
+        .quick-actions-results .btn.support:hover { background: var(--orange-dark); box-shadow: 0 8px 18px rgba(255, 102, 0, 0.3); }
+        .quick-actions-results .btn[style*="1a1a2e"]:hover { box-shadow: 0 8px 18px rgba(26, 26, 46, 0.3); }
 
         .tips-section {
-            background: #f8f9fc;
+            background: var(--soft);
             padding: 20px;
             border-radius: 12px;
             margin-top: 20px;
         }
-        .tips-section h4 { color: #003399; margin-bottom: 10px; }
+        .tips-section h4 { color: var(--blue); margin-bottom: 10px; }
         .tips-section ul { list-style: none; padding: 0; }
         .tips-section ul li {
-            padding: 6px 0;
+            padding: 6px 0 6px 20px;
             font-size: 14px;
             color: #555;
-            padding-left: 20px;
             position: relative;
+            transition: color 0.25s var(--ease), transform 0.25s var(--ease);
         }
+        .tips-section ul li:hover { color: var(--ink); transform: translateX(3px); }
         .tips-section ul li::before {
             content: "•";
-            color: #ff6600;
+            color: var(--orange);
             font-weight: 700;
             position: absolute;
             left: 0;
         }
 
+        /* ===== LOADING OVERLAY ===== */
         .loading-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            inset: 0;
             background: rgba(0, 26, 77, 0.95);
             z-index: 9999;
             display: none;
@@ -560,14 +755,20 @@
             align-items: center;
             flex-direction: column;
             gap: 25px;
+            padding: 20px;
+            text-align: center;
         }
-        .loading-overlay.active { display: flex; }
+        .loading-overlay.active { display: flex; animation: overlayFade 0.3s ease both; }
+        @keyframes overlayFade { from { opacity: 0; } to { opacity: 1; } }
+
         .hourglass {
             font-size: 90px;
             animation: spinHourglass 1.5s linear infinite;
             filter: drop-shadow(0 0 30px rgba(255, 102, 0, 0.6));
+            display: inline-block;
         }
         @keyframes spinHourglass { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
         .loading-text {
             color: #fff;
             font-size: 20px;
@@ -575,25 +776,47 @@
             letter-spacing: 1px;
             animation: pulseText 1.5s ease-in-out infinite;
         }
-        @keyframes pulseText { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-        .loading-subtext { color: #ff6600; font-size: 14px; font-weight: 500; letter-spacing: 0.5px; }
-        .not-found-msg {
-            color: #fff;
-            text-align: center;
-            max-width: 400px;
+        @keyframes pulseText { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+        .loading-subtext { color: var(--orange); font-size: 14px; font-weight: 500; letter-spacing: 0.5px; }
+
+        .loading-bar {
+            width: 240px;
+            height: 4px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 16px;
         }
+        .loading-bar::after {
+            content: '';
+            display: block;
+            height: 100%;
+            width: 40%;
+            background: var(--orange);
+            border-radius: 4px;
+            animation: loadingBarMove 1.4s ease-in-out infinite;
+        }
+        @keyframes loadingBarMove {
+            0%   { transform: translateX(-100%); }
+            100% { transform: translateX(350%); }
+        }
+
+        .not-found-msg { color: #fff; text-align: center; max-width: 400px; }
         .not-found-msg .icon { font-size: 60px; display: block; margin-bottom: 15px; }
         .not-found-msg button {
             margin-top: 20px;
             padding: 10px 30px;
-            background: #ff6600;
+            background: var(--orange);
             color: #fff;
             border: none;
             border-radius: 30px;
             font-weight: 600;
             cursor: pointer;
+            transition: background 0.25s var(--ease), transform 0.2s var(--ease);
         }
+        .not-found-msg button:hover { background: var(--orange-dark); transform: translateY(-2px); }
 
+        /* ===== RESPONSIVE ===== */
         @media (max-width: 768px) {
             .navbar { padding: 15px 20px; }
             .navbar .nav-links { gap: 12px; flex-wrap: wrap; }
@@ -632,7 +855,7 @@
             <small>Track • Ship • Deliver</small>
         </div>
         <div class="nav-links">
-            <a href="#">Rate & Ship</a>
+            <a href="#">Rate &amp; Ship</a>
             <a href="#" onclick="showHomepage()">Track</a>
             <a href="#">Locations</a>
         </div>
@@ -649,11 +872,11 @@
             </div>
         </section>
 
-        <div class="alert-banner">
+        <div class="alert-banner reveal">
             <strong>📦</strong> Keep shipments safe this season. Place a vacation hold with FedEx Delivery Manager® for up to 14 days - <a href="#" style="color:#003399; font-weight:600;">for free!</a>
         </div>
 
-        <div class="quick-actions">
+        <div class="quick-actions stagger-children">
             <div class="action" onclick="alert('Drop off a package at your nearest FedEx location.')">
                 <span class="icon">📦</span>
                 <span class="label">Drop Off a Package</span>
@@ -664,22 +887,22 @@
             </div>
             <div class="action" onclick="alert('Find store hours and services near you.')">
                 <span class="icon">📍</span>
-                <span class="label">Store Hours & Services</span>
+                <span class="label">Store Hours &amp; Services</span>
             </div>
         </div>
 
-        <div class="decorative-banner">
+        <div class="decorative-banner reveal">
             <h2>🌍 Worldwide Shipping Solutions</h2>
             <p>Connecting businesses to customers across the globe with speed and reliability</p>
         </div>
 
         <section class="why-ship">
-            <h2>Why ship with FedEx-livetracking.number?</h2>
-            <p class="sub">Innovative solutions for reliability & speed</p>
-            <div class="grid">
+            <h2 class="reveal">Why ship with FedEx-livetracking.number?</h2>
+            <p class="sub reveal">Innovative solutions for reliability &amp; speed</p>
+            <div class="grid stagger-children">
                 <div class="card">
                     <div class="icon">🚀</div>
-                    <h3>Reliability & Speed</h3>
+                    <h3>Reliability &amp; Speed</h3>
                     <p>Whether it's across states or worldwide, we prioritize the secure and swift arrival of your shipments.</p>
                 </div>
                 <div class="card">
@@ -695,28 +918,30 @@
             </div>
         </section>
 
-        <div class="print-ship-banner">
-            <h2>🖨️ FedEx Office Print & Ship Center</h2>
+        <div class="print-ship-banner reveal">
+            <h2>🖨️ FedEx Office Print &amp; Ship Center</h2>
             <p>Professional printing, packing, and shipping services all in one place</p>
             <a href="#" class="btn">Find a Location Near You →</a>
         </div>
 
-        <div class="promo-section">
+        <div class="promo-section stagger-children">
             <div class="promo-card">
                 <h3>🎁 Ship in time for Father's Day</h3>
                 <p>June 21 is the day! Check shipping cutoff dates and explore services. Plus, see tips for shipping bulky items, including golf clubs.</p>
-                <a href="#" class="btn" style="display:inline-block; padding:10px 25px; background:#003399; color:#fff; border-radius:25px; text-decoration:none; font-weight:600;">See the Shipping Guide →</a>
+                <a href="#" class="btn">See the Shipping Guide →</a>
             </div>
             <div class="promo-card blue">
                 <h3>🏖️ Keep shipments safe this season</h3>
                 <p>Headed out for vacation? Don't let packages collect on your porch. Place a vacation hold for up to 14 days - for free!</p>
-                <a href="#" class="btn" style="display:inline-block; padding:10px 25px; background:#ff6600; color:#fff; border-radius:25px; text-decoration:none; font-weight:600;">Manage Your Deliveries →</a>
+                <a href="#" class="btn">Manage Your Deliveries →</a>
             </div>
         </div>
 
-        <div class="image-card-section">
+        <div class="image-card-section reveal">
             <div class="image-card">
-                <img src=https://raw.githubusercontent.com/KM-067/Image-/refs/heads/main/IMG_6703.jpeg" alt="FedEx Delivery" />
+                <div class="img-wrap">
+                    <img src="https://raw.githubusercontent.com/KM-067/Image-/refs/heads/main/IMG_6703.jpeg" alt="FedEx Delivery" />
+                </div>
                 <div class="card-content">
                     <h3>🚚 FedEx Delivery Services</h3>
                     <p>Experience reliable and efficient delivery services across the globe. Our commitment to excellence ensures your packages arrive safely and on time.</p>
@@ -828,7 +1053,7 @@
     </div>
 
     <footer class="footer">
-        <div class="grid">
+        <div class="grid stagger-children">
             <div>
                 <h4>FedEx-livetracking.number</h4>
                 <a href="#">About Us</a>
@@ -837,7 +1062,7 @@
             </div>
             <div>
                 <h4>Services</h4>
-                <a href="#">Rate & Ship</a>
+                <a href="#">Rate &amp; Ship</a>
                 <a href="#">Track</a>
                 <a href="#">Locations</a>
             </div>
@@ -870,6 +1095,26 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
+
+        // ===== SCROLL REVEAL =====
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function initScrollAnimations() {
+            if (prefersReducedMotion) {
+                document.querySelectorAll('.reveal, .stagger-children').forEach(el => el.classList.add('visible'));
+                return;
+            }
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1, rootMargin: '0px 0px -60px 0px' });
+            document.querySelectorAll('.reveal, .stagger-children').forEach(el => observer.observe(el));
+        }
+        initScrollAnimations();
 
         // ===== LEAFLET MAP =====
         let map = null, marker1 = null, marker2 = null, polyline = null;
@@ -952,18 +1197,42 @@
 
         // ===== SHOW/HIDE PAGES =====
         window.showHomepage = function () {
-            document.getElementById('homepage').style.display = 'block';
-            document.getElementById('resultsPage').style.display = 'none';
+            const homepage = document.getElementById('homepage');
+            const resultsPage = document.getElementById('resultsPage');
+            resultsPage.style.display = 'none';
+            homepage.style.display = 'block';
+            homepage.classList.remove('page-enter');
+            void homepage.offsetWidth;
+            homepage.classList.add('page-enter');
             window.scrollTo(0, 0);
         };
 
         function showResults() {
             document.getElementById('homepage').style.display = 'none';
-            document.getElementById('resultsPage').style.display = 'block';
+            const resultsPage = document.getElementById('resultsPage');
+            resultsPage.style.display = 'block';
+            resultsPage.classList.remove('page-enter');
+            void resultsPage.offsetWidth;
+            resultsPage.classList.add('page-enter');
             window.scrollTo(0, 0);
         }
 
-        // ===== TRACK PACKAGE (live from Firestore) =====
+        // ===== ANIMATED PROGRESS NUMBER =====
+        function animateProgressNumber(target) {
+            const el = document.getElementById('progressLabel');
+            if (prefersReducedMotion) { el.textContent = target + '%'; return; }
+            const duration = 2000;
+            const startTime = performance.now();
+            function step(now) {
+                const t = Math.min((now - startTime) / duration, 1);
+                const eased = 1 - Math.pow(1 - t, 3);
+                el.textContent = Math.round(target * eased) + '%';
+                if (t < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        }
+
+        // ===== TRACK PACKAGE =====
         window.trackPackage = async function () {
             const input = document.getElementById('trackInput').value.trim();
             if (!input) { alert('Please enter a tracking number.'); return; }
@@ -977,6 +1246,7 @@
                 <div class="hourglass">⏳</div>
                 <div class="loading-text">Tracking your package...</div>
                 <div class="loading-subtext">Tracking: ${input}</div>
+                <div class="loading-bar"></div>
             `;
             overlay.classList.add('active');
 
@@ -1050,7 +1320,7 @@
             const progress = Math.min(data.progress || 0, 100);
             document.getElementById('trackFill').style.width = progress + '%';
             document.getElementById('truckIcon').style.left = progress + '%';
-            document.getElementById('progressLabel').textContent = progress + '%';
+            animateProgressNumber(progress);
 
             const truck = document.getElementById('truckIcon');
             if (status === 'Delivered') {
@@ -1069,18 +1339,18 @@
         window.showHomepage();
     </script>
     <!--Start of Tawk.to Script-->
-<script type="text/javascript">
-var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
-(function(){
-var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
-s1.async=true;
-s1.src='https://embed.tawk.to/6b34cce93d169842fc3597c1/default';
-s1.charset='UTF-8';
-s1.setAttribute('crossorigin','*');
-s0.parentNode.insertBefore(s1,s0);
-})();
-</script>
-<!--End of Tawk.to Script-->
+    <script type="text/javascript">
+    var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
+    (function(){
+    var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
+    s1.async=true;
+    s1.src='https://embed.tawk.to/6b34cce93d169842fc3597c1/default';
+    s1.charset='UTF-8';
+    s1.setAttribute('crossorigin','*');
+    s0.parentNode.insertBefore(s1,s0);
+    })();
+    </script>
+    <!--End of Tawk.to Script-->
 </body>
 </html>
 
